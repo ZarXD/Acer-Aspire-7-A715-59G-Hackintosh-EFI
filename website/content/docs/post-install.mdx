@@ -1,0 +1,123 @@
+---
+title: Post-Install & Full Rebuild
+description: Install system-level iGPU/dGPU bundles, RTD3 NVRM, per-app GPU switching, ComboJack audio, and ClevoSense-macOS.
+---
+
+This guide describes every component installed outside `EFI/` so a fresh macOS Tahoe install can be restored to the exact working state from GitHub.
+
+## 1. Prerequisites
+
+Install Xcode Command Line Tools and `iasl` (for compiling ACPI `.dsl` sources if needed):
+
+```bash
+xcode-select --install
+brew install acpica
+```
+
+Configure recommended macOS power settings (prevents hibernation and unexpected wake loops):
+
+```bash
+sudo pmset -a hibernatemode 0 standby 0 autopoweroff 0 powernap 0 proximitywake 0 tcpkeepalive 0
+```
+
+## 2. Intel Iris Xe (`WhateverXe 0.8.7` + `Graphics 0.4.6`)
+
+`EFI/OC/Kexts/WhateverXe.kext` (`0.8.7`, built from `Thatisjigen/WhateverXe` `acer/current` `0517a42` to eliminate Raptor Lake-H GPU resets) is already loaded by OpenCore, paired with our patched `Lilu.kext` (`1.7.3` with 32 KB trampoline pool so `AppleALC` + `SimpleHDA` continue patching `AppleHDA`).
+
+Install the official **WhateverXe Graphics 0.4.6** package into `/Library/Extensions` and `/Library/GPUBundles`:
+
+- `/Library/Extensions/`:
+  - `AppleIntelTGLCompat.kext`
+  - `AppleIntelTGLGraphics.kext`
+  - `AppleIntelTGLGraphicsFramebuffer.kext`
+- `/Library/GPUBundles/`:
+  - `AppleIntelTGLGraphicsGLDriver.bundle`
+  - `AppleIntelTGLGraphicsMTLDriver.bundle`
+  - `AppleIntelTGLGraphicsVADriver.bundle`
+  - `XeCompilerAdapter.bundle`
+  - `XeOpenCL`
+
+Then rebuild the Auxiliary Kernel Collection (see [Recovery & Troubleshooting](/docs/recovery)).
+
+## 3. NVIDIA RTX 3050 6GB (`NullMoth` + `Thatisjigen NVRM`)
+
+### 3.1 Install Base NullMoth Stack
+
+Install the NullMoth 3.0 package into:
+
+- `/Library/Extensions/`: `NVRM.kext`, `NVAccel.kext`, `NVRMFB.kext`, `NVRMAGDC.kext`, `NMXAudio.kext`
+- `/Library/GPUBundles/`: `NVMTLDriver.bundle`, `nvmtl/`
+
+### 3.2 Build RTD3-Enabled `NVRM.kext`
+
+Our laptop uses `Thatisjigen/nvidia-macos-driver` (`acer/current`) paired with `NVIDIA/open-gpu-kernel-modules` (`620.70.06`) and `watchthelight-labs/NvGfx` (`nvgfx-2.6.2`) so RTD3 D3 Cold (`nvrtd3=2`) powers down the RTX 3050 cleanly when idle.
+
+```bash
+mkdir -p ~/build/nullmoth-jigen/{src,deps}
+git clone -b acer/current https://github.com/Thatisjigen/nvidia-macos-driver.git ~/build/nullmoth-jigen/src/nvidia-macos-driver
+git clone --depth 1 --branch 620.70.06 https://github.com/NVIDIA/open-gpu-kernel-modules.git ~/build/nullmoth-jigen/deps/open-gpu-kernel-modules
+git clone --depth 1 --branch nvgfx-2.6.2 https://github.com/watchthelight-labs/NvGfx.git ~/build/nullmoth-jigen/deps/NvGfx
+
+cp patches/nullmoth/build_nvrm_only.sh ~/build/nullmoth-jigen/
+cp patches/nullmoth/install_nvrm_jigen.sh ~/build/nullmoth-jigen/
+
+bash ~/build/nullmoth-jigen/build_nvrm_only.sh
+sudo bash ~/build/nullmoth-jigen/install_nvrm_jigen.sh
+```
+
+### 3.3 Scope `NMXAudio.kext` to NVIDIA HDMI/DP Only
+
+By default, `NMXAudio.kext` matches all HDA controllers (`0x04030000&0xffff0000`) and hijacks Intel `HDEF@1F,3` (Realtek ALC256) from `SimpleHDA` + `AppleALC`.
+
+Scope `NMXAudio.kext` exclusively to the RTX 3050 HDMI/DP audio controller (`0x229110de`):
+
+```bash
+sudo ./patches/nullmoth/scope_nmxaudio_hdmi.sh
+```
+
+Enable `ComboJack` for 3.5mm Headphones / Headset mic switching:
+
+```bash
+sudo launchctl enable system/com.XPS.ComboJack
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.XPS.ComboJack.plist
+```
+
+### 3.4 Build `NVMTLDriver.bundle` (Per-App GPU Switching)
+
+Build `NVMTLDriver` from `Thatisjigen/nvidia-macos-driver` (`acer/current`) so ClevoSense's **Graphics per app** menu (`Automatic`, `Power saving`, `Performance` via `com.apple.gpu` `GPUSelectionPolicy`) works natively:
+
+```bash
+cp patches/nullmoth/build_plugin_only.sh ~/build/nullmoth-jigen/
+bash ~/build/nullmoth-jigen/build_plugin_only.sh
+
+sudo cp ~/build/nullmoth-jigen/out/NVMTLDriver /Library/GPUBundles/NVMTLDriver.bundle/Contents/MacOS/NVMTLDriver
+sudo chown -R root:wheel /Library/GPUBundles/NVMTLDriver.bundle
+sudo chmod -R go-w,a+rX /Library/GPUBundles/NVMTLDriver.bundle
+sudo chmod 755 /Library/GPUBundles/NVMTLDriver.bundle/Contents/MacOS/NVMTLDriver
+sudo codesign -f -s - --identifier com.nullmoth.NVMTLDriver /Library/GPUBundles/NVMTLDriver.bundle
+
+sudo cp patches/nullmoth/nvmtl-allow.txt /Library/GPUBundles/nvmtl-allow.txt
+sudo chown root:wheel /Library/GPUBundles/nvmtl-allow.txt
+sudo chmod 644 /Library/GPUBundles/nvmtl-allow.txt
+```
+
+## 4. ClevoSense-macOS (Fans, Power Profiles & RGB)
+
+Clone and install from [ZarXD/ClevoSense-macOS](https://github.com/ZarXD/ClevoSense-macOS):
+
+```bash
+git clone https://github.com/ZarXD/ClevoSense-macOS.git ~/build/ClevoSense
+cd ~/build/ClevoSense
+./install.sh
+```
+
+`NitroEC.kext` and `SSDT-CLEVOSENSE.aml` are already bundled in `EFI/OC/`.
+
+## 5. Verification After Reboot
+
+```bash
+./scripts/check-efi.sh
+system_profiler SPDisplaysDataType
+system_profiler SPAudioDataType
+kmutil showloaded --list-only | grep -E 'Lilu|WhateverXe|AppleALC|SimpleHDA|NVRM|SMCSuperIO|SMCBatteryManager|NitroEC'
+```

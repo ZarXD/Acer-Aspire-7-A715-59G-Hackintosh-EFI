@@ -2,7 +2,7 @@
 
 OpenCore EFI, custom patches, and post-install notes for the **Acer Aspire 7 A715-59G** (Clevo ODM `Kelilu_RTH`, Intel Core i5-13420H + Intel Iris Xe + NVIDIA RTX 3050 6GB Laptop) running **macOS Tahoe 26.7.2 (25G332)**.
 
-Companion EC/fan/RGB control stack: [ClevoSense-macOS](https://github.com/ZarXD/ClevoSense-macOS).
+Companion EC/fan/RGB control stack: [ClevoSense-macOS](https://github.com/ZarXD/ClevoSense-macOS) · Online documentation: [zarxd.github.io/Acer-Aspire-7-A715-59G-Hackintosh-EFI](https://zarxd.github.io/Acer-Aspire-7-A715-59G-Hackintosh-EFI/) · Downloads: [Latest Release](https://github.com/ZarXD/Acer-Aspire-7-A715-59G-Hackintosh-EFI/releases/latest).
 
 ## Specs
 

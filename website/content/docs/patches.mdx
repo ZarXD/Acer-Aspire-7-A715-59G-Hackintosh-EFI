@@ -1,0 +1,34 @@
+---
+title: Custom Patches
+description: Technical breakdown of the custom Lilu, SMCBatteryManager, SMCSuperIO, and ACPI patches included in this EFI.
+---
+
+Every custom kernel extension and ACPI table in `EFI/OC/` has its exact patch and reproducible build script archived under `patches/`.
+
+## 1. `Lilu.kext` 1.7.3 — 32 KB Trampoline Pool
+
+- **Location:** `patches/Lilu/lilu-32k-trampoline.patch` & `patches/Lilu/build.sh`
+- **Problem:** Stock `Lilu 1.7.3` allocates a tiny hardcoded `4096`-byte static trampoline buffer (`KernelPatcher::TempExecutableMemorySize`) shared by **all** Lilu plugins. On macOS Tahoe, `SimpleHDA` loads `AppleHDA` late in boot (`T = 10–27s`) after `WhateverXe 0.8.7` (`Thatisjigen/acer/current`) has already installed its extra graphics hooks (`T = 6–8s`), exhausting the 4 KB pool and causing `AppleALC` to fail patching `AppleHDA` (`layout13` falls back to unpatched `layout7` → **Built-in Output disappears**).
+- **Fix:** Expands `TempExecutableMemorySize` in `Lilu/Headers/kern_patcher.hpp` from `4096` to **`32768` (32 KB)** with 100% binary ABI compatibility (all 159 stock exported symbols preserved).
+
+## 2. `SMCBatteryManager.kext` 1.3.9 — ACPI `0x81` Notify Fix
+
+- **Location:** `patches/SMCBatteryManager/`
+- **Problem:** The OEM Clevo DSDT (`_SB.BAT0.UPBS`) emits `Notify (BAT0, 0x81)` on every `_BST` call whenever cached `BFCC` differs from `EC.BFC0` (for example, when battery reaches 100% and recalibrates full-charge capacity). Stock `SMCBatteryManager` ignored notify code `0x81` without refreshing `_BIX`/`_BIF`, trapping `AppleSmartBatteryManager` in a **2,000 Hz kernel recursion storm** (`kernel_task` > 130% CPU + audio stutter).
+- **Fix:** Sets `needUpdate = true` on ACPI notify `0x81` in `ACPIBattery.hpp` & `BatteryManager.cpp`, syncing `MaxCapacity` cleanly and eliminating the storm completely.
+
+## 3. `SMCSuperIO.kext` 1.3.9 — Clevo EC & DCHU RGB
+
+- **Location:** `patches/SMCSuperIO/`
+- **Features:**
+  - Binds to `CLV0001` (exposed by `SSDT-CLEVOSENSE.aml`) when `ssioec=generic` is set in `boot-args`.
+  - Suppresses Clevo's harsh white keyboard backlight on boot.
+  - Implements the verified OEM Clevo BRG color + `0xF4`/`0xE0` off protocol.
+  - Syncs live state with `ClevoSense-macOS` via SMC keys (`KLBR`, `KLRG`, `KLEF`, `KLON`, `CLFN`, `CLMD`).
+
+## 4. Custom ACPI SSDTs
+
+- **Location:** `patches/ACPI/` (`./patches/ACPI/compile.sh`)
+- `SSDT-CLEVOSENSE.dsl`: Exposes the Clevo WMI/ECMD bridge (`WMBB` → `WMAA` → `ECMD`), FlexiCharger `WMEX` charge limits (60–100%), and `Fn + / * - +` hotkey notifications (`0xA0..0xA3`).
+- `SSDT-DGPU-NEGT.dsl`: Enables clean RTD3 D3 Cold power-off for the RTX 3050 (`nvrtd3=2`).
+- `SSDT-GPRW.dsl`: Fixes instant-wake loops during S3 sleep.
