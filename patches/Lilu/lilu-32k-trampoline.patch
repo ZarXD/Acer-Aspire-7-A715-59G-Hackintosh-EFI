@@ -1,0 +1,16 @@
+diff --git a/Lilu/Headers/kern_patcher.hpp b/Lilu/Headers/kern_patcher.hpp
+index afbc6ef..d757191 100644
+--- a/Lilu/Headers/kern_patcher.hpp
++++ b/Lilu/Headers/kern_patcher.hpp
+@@ -645,9 +645,9 @@ private:
+ 	};
+ 
+ 	/**
+-	 *  The minimal reasonable memory requirement
++	 *  The minimal reasonable memory requirement (expanded to 32 KB for modern multi-plugin routing)
+ 	 */
+-	static constexpr size_t TempExecutableMemorySize {4096};
++	static constexpr size_t TempExecutableMemorySize {32768};
+ 
+ 	/**
+ 	 *  As of 10.12 we seem to be not allowed to call vm_ functions from several places including onKextSummariesUpdated.

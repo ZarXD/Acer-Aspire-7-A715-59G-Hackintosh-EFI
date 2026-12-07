@@ -10,16 +10,16 @@ Companion EC/fan/RGB control stack: [ClevoSense-macOS](https://github.com/ZarXD/
 | --- | --- | --- |
 | Laptop | Acer Aspire 7 A715-59G (Clevo `Kelilu_RTH`) | SMBIOS `MacBookPro16,2` |
 | CPU | Intel Core i5-13420H (4P + 4E, 12 threads) | `IntelHybridCores` (`hcmode=4`) + `HybridPM` + `SSDT-PLUG-ALT` |
-| iGPU | Intel Iris Xe (`0xa7a8`, 1536 MB, Metal 2) | `WhateverXe` 0.8.3 + `/Library/Extensions/AppleIntelTGL*` + `/Library/GPUBundles/AppleIntelTGL*` |
+| iGPU | Intel Iris Xe (`0xa7a8`, 1536 MB, Metal 2) | `WhateverXe` 0.8.7 (`Thatisjigen/acer/current`) + `WhateverXe Graphics` 0.4.6 + `Lilu` 1.7.3 (32 KB trampoline pool patch) |
 | Display | 15.6" 1920x1080 @ 144Hz eDP | `SSDT-PNLF` + `BrightnessKeys` |
 | dGPU | NVIDIA GeForce RTX 3050 6GB Laptop (`0x25ac`) | NullMoth `NVRM` / `NVAccel` / `NVRMFB` / `NVRMAGDC` + `NVMTLDriver` + `SMCNvidiaGPU` (`nvrtd3=2`) |
 | Audio | Realtek ALC256 + NVIDIA HDMI/DP 8ch | `SimpleHDA` + `AppleALC` (`layout-id=13`) + `VerbStub` + `ComboJack` (ALC256); `NMXAudio` scoped to `0x229110de` (NVIDIA HDMI/DP) |
-| Wi-Fi | Intel Wi-Fi 6 (`en0`) | `ForbiddenItlwm` 0.6.0 (AWDL flags enabled) |
-| Bluetooth | Intel Wireless Bluetooth | `IntelBluetoothFirmware` 2.5.0 + `BlueToolFixup` + `BTLEAdvFixup` |
+| Wi-Fi | Intel Wi-Fi 6 (`en0`) | `ForbiddenItlwm` 0.7.0-beta.2 (P2P AirDrop & Instant Hotspot working) |
+| Bluetooth | Intel Wireless Bluetooth | `IntelBluetoothFirmware` 2.5.0 + `BlueToolFixup` + `BTLEAdvFixup` 0.9.11 |
 | Ethernet | Realtek RTL8111 (`en1`) | `RealtekRTL8111` 2.4.2 |
 | Touchpad / Keyboard | I2C HID Touchpad + PS/2 Keyboard | `VoodooI2C` / `VoodooI2CHID` + `VoodooPS2Controller` |
 | EC / Fans / RGB | Clevo EC (`0x62`/`0x66`, DCHU `CLV0001`) | Custom `SMCSuperIO` 1.3.9 + `NitroEC` + `SSDT-CLEVOSENSE` + `ClevoSense-macOS` |
-| Battery | Dual-byte EC battery registers | `SMCBatteryManager` + `ECEnabler` + `SSDT-ACFAKE` |
+| Battery | Dual-byte EC battery registers | Patched `SMCBatteryManager` 1.3.9 (ACPI `0x81` notify fix) + `ECEnabler` + `SSDT-ACFAKE` |
 | Bootloader | OpenCore 1.0.9 | Non-verbose on SSD; keep `-v` on USB fallback |
 
 ## Status
