@@ -1,0 +1,50 @@
+diff --git a/Sensors/SMCBatteryManager/ACPIBattery.hpp b/Sensors/SMCBatteryManager/ACPIBattery.hpp
+index 32d131b..feda7bc 100644
+--- a/Sensors/SMCBatteryManager/ACPIBattery.hpp
++++ b/Sensors/SMCBatteryManager/ACPIBattery.hpp
+@@ -87,6 +87,13 @@ public:
+ 	ACPIBattery(IOACPIPlatformDevice *device, int32_t id, IOSimpleLock *lock, BatteryInfo *info) :
+ 		device(device), id(id), batteryInfoLock(lock), batteryInfo(info) {}
+ 
++	/**
++	 *  Check if this battery corresponds to the given ACPI provider device
++	 */
++	bool matchesDevice(IOService *dev) const {
++		return dev != nullptr && dev == device;
++	}
++
+ 	/**
+ 	 *  Refresh battery static information
+ 	 *  WARNING: updateStaticStatus and updateRealTimeStatus should run sequentially!
+diff --git a/Sensors/SMCBatteryManager/BatteryManager.cpp b/Sensors/SMCBatteryManager/BatteryManager.cpp
+index 3991877..b404b23 100644
+--- a/Sensors/SMCBatteryManager/BatteryManager.cpp
++++ b/Sensors/SMCBatteryManager/BatteryManager.cpp
+@@ -207,7 +207,27 @@ IOReturn BatteryManager::acpiNotification(void *target, void *refCon, UInt32 mes
+ 		if (!BatteryManager::getShared()->quickPollDisabled)
+ 			atomic_store_explicit(&self->quickPoll, ACPIBattery::QuickPollCount, memory_order_release);
+ 
++		// ACPI Spec 10.2.2: Notify code 0x81 means Battery Information Changed (_BIX/_BIF must be re-evaluated).
++		// Without refreshing static info on 0x81, firmware that compares cached BFCC against EC.BFC0 inside _BST
++		// will re-emit Notify(BAT0, 0x81) on every _BST call, causing an infinite kernel notification storm.
++		UInt32 notifyCode = 0;
++		if (messageArgument != nullptr && argSize >= sizeof(UInt32)) {
++			notifyCode = *static_cast<const UInt32 *>(messageArgument);
++		} else if (argSize == 0) {
++			notifyCode = static_cast<UInt32>(reinterpret_cast<uintptr_t>(messageArgument));
++		}
++
+ 		IOLockLock(self->mainLock);
++		if (notifyCode == 0x81) {
++			DBGLOG("bmgr", "%s received ACPI battery info change (0x81), forcing _BIX/_BIF refresh", safeString(provider->getName()));
++			IOSimpleLockLock(self->stateLock);
++			for (uint32_t i = 0; i < self->batteriesCount; i++) {
++				if (self->batteries[i].matchesDevice(provider)) {
++					self->state.btInfo[i].state.needUpdate = true;
++				}
++			}
++			IOSimpleLockUnlock(self->stateLock);
++		}
+ 		self->checkDevices();
+ 		IOLockUnlock(self->mainLock);
+ 
