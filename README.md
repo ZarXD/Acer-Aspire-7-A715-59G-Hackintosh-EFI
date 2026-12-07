@@ -31,10 +31,10 @@ Companion EC/fan/RGB control stack: [ClevoSense-macOS](https://github.com/ZarXD/
 | Intel Iris Xe (Internal Panel) | ✅ | Full Metal 2 acceleration (`WhateverXe`), 1920x1080 @ 144Hz, smooth brightness keys |
 | NVIDIA RTX 3050 6GB (Metal Offload) | ✅ | `NVMTLDriver` (`Thatisjigen` `acer/current`) supports per-app `Automatic` / `Power saving` / `Performance` in `ClevoSense-macOS`; RTD3 D3 Cold (`nvrtd3=2`) powers off dGPU when idle |
 | Audio (Speakers, Mic, 3.5mm ComboJack, HDMI) | ✅ | Auto-switching speakers/headphones + Headphones/Headset pop-up for IEM inline mic (`SimpleHDA` + `AppleALC` + `VerbStub` + `ComboJack`); NVIDIA HDMI/DP 8ch via `NMXAudio` |
-| Wi-Fi (Intel AX) | ✅ | Native Wi-Fi + AWDL stack via `ForbiddenItlwm` 0.6.0 |
-| Bluetooth | ✅ | Intel Wireless Bluetooth (`IntelBluetoothFirmware` + `BlueToolFixup` + `BTLEAdvFixup`) |
-| AirDrop | ✅ | Working over `ForbiddenItlwm` AWDL + `BTLEAdvFixup` (`-btleadv -btlenoscan`) |
-| Continuity (Handoff, Clipboard, Instant Hotspot) | ✅ | BLE timeout fixed with `-btlenoscan` while keeping AirDrop active |
+| Wi-Fi (Intel AX) | ✅ | Native Wi-Fi + AWDL stack via `ForbiddenItlwm` 0.7.0-beta.2 (`-itlwmwpa3 -itlwmlidwake`) |
+| Bluetooth | ✅ | Intel Wireless Bluetooth (`IntelBluetoothFirmware` 2.5.0 + `BlueToolFixup` + `BTLEAdvFixup` 0.9.11) |
+| AirDrop | ✅ | Pure P2P AirDrop (even across different networks) via `ForbiddenItlwm` 0.7.0-beta.2 + `BTLEAdvFixup` 0.9.11 |
+| Continuity (Handoff, Clipboard, Instant Hotspot) | ✅ | Instant Hotspot, Handoff, and Universal Clipboard working (`-btleadv -btleadvnodupfilter -btleadvlocalkeys -btleadvirklist`) |
 | iServices (iCloud, iMessage, FaceTime, App Store) | ✅ | Working with valid generated `MacBookPro16,2` SMBIOS |
 | DRM (Netflix / Widevine in Chrome) | ✅ | Working via `NMAppFree.kext` |
 | Ethernet (Realtek RTL8111) | ✅ | Native Gigabit LAN |
@@ -42,7 +42,7 @@ Companion EC/fan/RGB control stack: [ClevoSense-macOS](https://github.com/ZarXD/
 | Touchpad & Keyboard | ✅ | Multi-touch gestures (`VoodooI2CHID`), Fn brightness & volume keys |
 | Clevo RGB Keyboard & Fn Hotkeys | ✅ | 9 OEM color presets, 0-100% brightness (0% completely off), boot white-LED suppression, `Fn + / * - +` bi-directional sync with `ClevoSense-macOS` |
 | Fan Control & Power Profiles | ✅ | Live CPU/GPU RPM & temps, Quiet / Performance / Entertainment / Power Saving modes via `ClevoSense-macOS` |
-| Battery & FlexiCharger | ✅ | Accurate battery %, AC detection, multi-level charge limit (60-100% via `WMEX` in `SSDT-CLEVOSENSE`) |
+| Battery & FlexiCharger | ✅ | Accurate battery %, AC detection, multi-level charge limit (60-100% via `WMEX`), and patched `SMCBatteryManager` 1.3.9 (fixes ACPI `0x81` notify storm on full-charge recalibration) |
 | CPU Power Management (Hybrid P+E) | ✅ | `IntelHybridCores` (`hcmode=4`) + `HybridPM` |
 | Sleep / Wake (S3) | ⚠️ | Normal S3 sleep/wake works (`SSDT-GPRW`), but sleeping during a wedged GPU state can leave the screen dark; see [docs/RECOVERY.md](docs/RECOVERY.md) |
 | Safari WebKit GPU Stability | ⚠️ | Heavy WebKit GPU sessions can occasionally deadlock `AppleIntelTGLGraphics`; Chromium/Firefox recommended for heavy workloads; see [docs/RECOVERY.md](docs/RECOVERY.md) |
@@ -60,6 +60,8 @@ Companion EC/fan/RGB control stack: [ClevoSense-macOS](https://github.com/ZarXD/
 │   └── images/             # System screenshots
 ├── patches/                # All manually modified sources and rebuild scripts
 │   ├── ACPI/               # Custom SSDT .dsl sources + compile script
+│   ├── Lilu/               # Lilu 1.7.3 32 KB trampoline pool patch (keeps AppleALC working with WhateverXe 0.8.7)
+│   ├── SMCBatteryManager/  # ACPI 0x81 notify patch eliminating 2,000 Hz kernel_task storm on battery recalibration
 │   ├── SMCSuperIO/         # Clevo EC + DCHU RGB/Fn notifier patch + XNU ABI build script
 │   ├── btle-patch/         # Custom Intel BTLE patch sources
 │   └── nullmoth/           # NVRM build/install scripts, NMLibVal plist, nvmtl-allow.txt
@@ -86,8 +88,8 @@ Current SSD `boot-args` in `EFI/OC/config.plist` (add `-v` on USB when debugging
 | `hcmode=4` | `IntelHybridCores` P/E-core scheduling mode |
 | `ssioec=generic` | Enable custom Clevo EC backend in `SMCSuperIO.kext` |
 | `shda-lang=en` | `SimpleHDA` English audio device localization (with Apple-signed `AppleHDAHALPlugIn.bundle`) |
-| `-btleadv -btlenoscan` | `BTLEAdvFixup` advertising fix without active scan stalling |
-| `-itlawdl* itlawdlintcoal=4 itlawdltxqueue=4096 -itllog itlwm_lqmint=10 itlwm_scanout=240` | `ForbiddenItlwm` AWDL/Wi-Fi coexistence tuning |
+| `-btleadv -btleadvnodupfilter -btleadvlocalkeys -btleadvirklist` | `BTLEAdvFixup` 0.9.11 advertising, duplicate filter bypass, and local IRK/key sync for AirDrop & Instant Hotspot |
+| `-itlwmwpa3 -itlwmlidwake` | `ForbiddenItlwm` 0.7.0-beta.2 WPA3 support and lid-wake Wi-Fi recovery |
 
 ## AMFI and library validation
 
