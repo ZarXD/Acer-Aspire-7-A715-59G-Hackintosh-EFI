@@ -22,7 +22,7 @@ const highlights = [
   {
     icon: Wifi,
     title: 'Wi-Fi 6, AirDrop & Instant Hotspot',
-    desc: 'Intel AX201 with ForbiddenItlwm 0.7.0-beta.2 & BTLEAdvFixup 0.9.11 — Pure P2P AirDrop and Instant Hotspot working.',
+    desc: 'Intel AX201 with ForbiddenItlwm 0.7.0-beta.3 & BTLEAdvFixup 0.9.12 — Pure P2P AirDrop and Instant Hotspot working.',
   },
   {
     icon: Volume2,
